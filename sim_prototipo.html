@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIM - Sistema Integral de Mantenimiento</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --primary: #1e3a5f;
+    --primary-light: #2d5a8e;
+    --accent: #f59e0b;
+    --accent2: #10b981;
+    --danger: #ef4444;
+    --warning: #f59e0b;
+    --info: #3b82f6;
+    --bg: #f0f4f8;
+    --sidebar-w: 240px;
+    --card-radius: 12px;
+  }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: #1e293b; }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar {
+    position: fixed; left: 0; top: 0; width: var(--sidebar-w); height: 100vh;
+    background: var(--primary); color: white; display: flex; flex-direction: column;
+    z-index: 100; overflow-y: auto;
+  }
+  .sidebar-logo {
+    padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-icon {
+    width: 40px; height: 40px; background: var(--accent); border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; color: #1e293b;
+  }
+  .logo-text { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+  .logo-sub { font-size: 10px; opacity: 0.6; margin-top: 1px; }
+
+  .nav-section { padding: 8px 0; }
+  .nav-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.4; padding: 8px 16px 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+    cursor: pointer; border-radius: 0; transition: all 0.2s; font-size: 13.5px;
+    border-left: 3px solid transparent;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.08); }
+  .nav-item.active { background: rgba(245,158,11,0.15); border-left-color: var(--accent); color: var(--accent); }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-badge {
+    margin-left: auto; background: var(--danger); color: white;
+    font-size: 10px; padding: 2px 6px; border-radius: 10px; font-weight: 700;
+  }
+
+  .sidebar-user {
+    margin-top: auto; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .user-avatar {
+    width: 36px; height: 36px; background: var(--accent); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; color: #1e293b; font-size: 14px;
+  }
+  .user-name { font-size: 13px; font-weight: 600; }
+  .user-role { font-size: 11px; opacity: 0.5; }
+
+  /* ===== MAIN ===== */
+  .main { margin-left: var(--sidebar-w); min-height: 100vh; }
+  .topbar {
+    background: white; padding: 14px 24px; display: flex; align-items: center;
+    justify-content: space-between; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-title { font-size: 18px; font-weight: 700; color: var(--primary); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .btn {
+    padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    cursor: pointer; border: none; transition: all 0.2s;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-light); }
+  .btn-accent { background: var(--accent); color: #1e293b; }
+  .btn-accent:hover { filter: brightness(1.1); }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-outline { background: transparent; border: 1.5px solid #e2e8f0; color: #64748b; }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-success { background: var(--accent2); color: white; }
+
+  .notif-btn {
+    width: 36px; height: 36px; border-radius: 8px; border: 1.5px solid #e2e8f0;
+    background: white; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; position: relative;
+  }
+  .notif-dot {
+    position: absolute; top: 4px; right: 4px; width: 8px; height: 8px;
+    background: var(--danger); border-radius: 50%; border: 2px solid white;
+  }
+
+  .content { padding: 24px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ===== KPI CARDS ===== */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .kpi-card {
+    background: white; border-radius: var(--card-radius); padding: 20px;
+    border-left: 4px solid; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .kpi-card.green { border-color: var(--accent2); }
+  .kpi-card.blue { border-color: var(--info); }
+  .kpi-card.orange { border-color: var(--accent); }
+  .kpi-card.red { border-color: var(--danger); }
+  .kpi-label { font-size: 12px; color: #64748b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi-value { font-size: 28px; font-weight: 800; margin: 6px 0 4px; color: var(--primary); }
+  .kpi-sub { font-size: 12px; color: #94a3b8; }
+  .kpi-icon { float: right; font-size: 28px; opacity: 0.15; }
+
+  /* ===== CHARTS ===== */
+  .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .chart-card {
+    background: white; border-radius: var(--card-radius); padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .chart-title { font-size: 14px; font-weight: 700; color: var(--primary); margin-bottom: 16px; }
+  .chart-sub { font-size: 12px; color: #94a3b8; margin-left: 8px; font-weight: 400; }
+
+  /* ===== TABLES ===== */
+  .card {
+    background: white; border-radius: var(--card-radius); padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 16px;
+  }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .card-title { font-size: 15px; font-weight: 700; color: var(--primary); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { padding: 10px 12px; text-align: left; background: #f8fafc; color: #64748b; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+  td { padding: 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafafa; }
+
+  /* ===== BADGES ===== */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+  }
+  .badge-green { background: #d1fae5; color: #065f46; }
+  .badge-red { background: #fee2e2; color: #991b1b; }
+  .badge-orange { background: #fef3c7; color: #92400e; }
+  .badge-blue { background: #dbeafe; color: #1e40af; }
+  .badge-gray { background: #f1f5f9; color: #475569; }
+  .badge-purple { background: #ede9fe; color: #5b21b6; }
+  .badge::before { content: '●'; font-size: 8px; }
+
+  /* ===== ALERTS PANEL ===== */
+  .alerts-sidebar { display: flex; flex-direction: column; gap: 10px; }
+  .alert-item {
+    border-radius: 8px; padding: 12px; border-left: 3px solid;
+    font-size: 12px;
+  }
+  .alert-item.critical { background: #fff0f0; border-color: var(--danger); }
+  .alert-item.warning { background: #fffbeb; border-color: var(--warning); }
+  .alert-item.info { background: #eff6ff; border-color: var(--info); }
+  .alert-title { font-weight: 700; margin-bottom: 2px; font-size: 12px; }
+  .alert-desc { color: #64748b; }
+  .alert-time { color: #94a3b8; font-size: 11px; margin-top: 4px; }
+
+  /* ===== FORM ===== */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; }
+  input, select, textarea {
+    padding: 9px 12px; border: 1.5px solid #e2e8f0; border-radius: 8px;
+    font-size: 13px; color: #1e293b; background: white; transition: border-color 0.2s;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-light); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* ===== EQUIPO CARDS ===== */
+  .equipos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .equipo-card {
+    background: white; border-radius: var(--card-radius); overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06); transition: transform 0.2s;
+  }
+  .equipo-card:hover { transform: translateY(-2px); }
+  .equipo-img { height: 120px; background: linear-gradient(135deg, var(--primary), var(--primary-light)); display: flex; align-items: center; justify-content: center; font-size: 48px; }
+  .equipo-body { padding: 14px; }
+  .equipo-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .equipo-code { font-size: 11px; color: #94a3b8; font-family: monospace; }
+  .equipo-stats { display: flex; gap: 12px; margin-top: 12px; }
+  .equipo-stat { flex: 1; text-align: center; padding: 8px; background: #f8fafc; border-radius: 6px; }
+  .equipo-stat-val { font-size: 15px; font-weight: 700; color: var(--primary); }
+  .equipo-stat-lbl { font-size: 10px; color: #94a3b8; }
+  .equipo-footer { padding: 10px 14px; border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+
+  /* ===== OT KANBAN ===== */
+  .kanban { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .kanban-col { background: #f8fafc; border-radius: var(--card-radius); padding: 12px; }
+  .kanban-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .kanban-title { font-size: 13px; font-weight: 700; }
+  .kanban-count { background: white; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+  .ot-card {
+    background: white; border-radius: 8px; padding: 12px; margin-bottom: 10px;
+    border-left: 3px solid; box-shadow: 0 1px 2px rgba(0,0,0,0.05); cursor: pointer;
+  }
+  .ot-card:hover { box-shadow: 0 3px 8px rgba(0,0,0,0.1); }
+  .ot-id { font-size: 10px; color: #94a3b8; font-family: monospace; }
+  .ot-title { font-size: 13px; font-weight: 600; margin: 4px 0; }
+  .ot-equipo { font-size: 11px; color: #64748b; }
+  .ot-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+
+  /* ===== TABS ===== */
+  .tabs { display: flex; gap: 4px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 20px; width: fit-content; }
+  .tab { padding: 7px 18px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer; color: #64748b; transition: all 0.2s; }
+  .tab.active { background: white; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+  /* ===== STAT ROW ===== */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-box { background: white; border-radius: var(--card-radius); padding: 16px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .stat-val { font-size: 32px; font-weight: 800; color: var(--primary); }
+  .stat-lbl { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+
+  /* ===== PROGRESS ===== */
+  .progress-bar { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .progress-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+
+  /* ===== RESPONSIVE SCROLL TABLES ===== */
+  .table-scroll { overflow-x: auto; }
+
+  /* ===== FILTERS ===== */
+  .filters-row { display: flex; gap: 10px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+  .search-input {
+    padding: 8px 12px 8px 32px; border: 1.5px solid #e2e8f0; border-radius: 8px;
+    font-size: 13px; background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") 8px center / 16px no-repeat;
+    width: 220px;
+  }
+
+  /* ===== COMBUSTIBLE ===== */
+  .combust-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .gauge-container { display: flex; align-items: center; gap: 20px; }
+  .gauge-val { font-size: 36px; font-weight: 800; color: var(--primary); }
+  .gauge-meta { font-size: 12px; color: #64748b; }
+
+  /* Dashboard quick actions */
+  .quick-actions { display: flex; gap: 12px; margin-bottom: 24px; }
+  .qa-btn {
+    flex: 1; background: white; border-radius: 10px; padding: 16px;
+    display: flex; align-items: center; gap: 12px; cursor: pointer;
+    border: 1.5px solid #e2e8f0; transition: all 0.2s;
+  }
+  .qa-btn:hover { border-color: var(--primary-light); box-shadow: 0 4px 12px rgba(30,58,95,0.1); }
+  .qa-icon { font-size: 24px; }
+  .qa-text { font-size: 13px; font-weight: 700; color: var(--primary); }
+  .qa-sub { font-size: 11px; color: #94a3b8; }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200;
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: white; border-radius: 16px; padding: 28px; width: 600px; max-width: 95vw;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .modal-title { font-size: 18px; font-weight: 800; color: var(--primary); }
+  .modal-close { width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid #e2e8f0; background: white; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid #f1f5f9; }
+
+  .divider { height: 1px; background: #f1f5f9; margin: 16px 0; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">S</div>
+    <div>
+      <div class="logo-text">SIM</div>
+      <div class="logo-sub">Sistema de Mantenimiento</div>
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="nav-icon">📊</span> Dashboard
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Operación</div>
+    <div class="nav-item" onclick="showPage('equipos')">
+      <span class="nav-icon">🚛</span> Equipos
+    </div>
+    <div class="nav-item" onclick="showPage('partes')">
+      <span class="nav-icon">📋</span> Partes Diarios
+    </div>
+    <div class="nav-item" onclick="showPage('fallas')">
+      <span class="nav-icon">⚠️</span> Fallas
+      <span class="nav-badge">5</span>
+    </div>
+    <div class="nav-item" onclick="showPage('combustible')">
+      <span class="nav-icon">⛽</span> Combustible
+    </div>
+    <div class="nav-item" onclick="showPage('neumaticos')">
+      <span class="nav-icon">⭕</span> Neumáticos
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Mantenimiento</div>
+    <div class="nav-item" onclick="showPage('ordenes')">
+      <span class="nav-icon">🔧</span> Órdenes de Trabajo
+      <span class="nav-badge">8</span>
+    </div>
+    <div class="nav-item" onclick="showPage('planes')">
+      <span class="nav-icon">📅</span> Planes Preventivos
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Logística</div>
+    <div class="nav-item" onclick="showPage('inventario')">
+      <span class="nav-icon">📦</span> Inventario
+    </div>
+    <div class="nav-item" onclick="showPage('compras')">
+      <span class="nav-icon">🛒</span> Compras
+    </div>
+    <div class="nav-item" onclick="showPage('proveedores')">
+      <span class="nav-icon">🤝</span> Proveedores
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Informes</div>
+    <div class="nav-item" onclick="showPage('reportes')">
+      <span class="nav-icon">📈</span> Reportes & KPIs
+    </div>
+    <div class="nav-item" onclick="showPage('documentos')">
+      <span class="nav-icon">📁</span> Base de Conocimientos
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Sistema</div>
+    <div class="nav-item" onclick="showPage('usuarios')">
+      <span class="nav-icon">👥</span> Usuarios
+    </div>
+    <div class="nav-item" onclick="showPage('config')">
+      <span class="nav-icon">⚙️</span> Configuración
+    </div>
+  </div>
+
+  <div class="sidebar-user">
+    <div class="user-avatar">WL</div>
+    <div>
+      <div class="user-name">Wendy Llivichuzhca</div>
+      <div class="user-role">Administrador</div>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="page-title">Dashboard General</div>
+    <div class="topbar-right">
+      <button class="notif-btn" onclick="alert('3 alertas críticas pendientes')">🔔<span class="notif-dot"></span></button>
+      <button class="btn btn-accent" id="main-action-btn" onclick="showModal()">+ Nueva Falla</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ========== DASHBOARD ========== -->
+    <div class="page active" id="page-dashboard">
+      <div class="kpi-grid">
+        <div class="kpi-card green">
+          <span class="kpi-icon">✅</span>
+          <div class="kpi-label">Disponibilidad</div>
+          <div class="kpi-value">87.3%</div>
+          <div class="kpi-sub">↑ +2.1% vs mes anterior</div>
+        </div>
+        <div class="kpi-card blue">
+          <span class="kpi-icon">⏱️</span>
+          <div class="kpi-label">MTBF</div>
+          <div class="kpi-value">142 h</div>
+          <div class="kpi-sub">Tiempo medio entre fallas</div>
+        </div>
+        <div class="kpi-card orange">
+          <span class="kpi-icon">🔧</span>
+          <div class="kpi-label">OT Abiertas</div>
+          <div class="kpi-value">13</div>
+          <div class="kpi-sub">3 críticas / 5 altas</div>
+        </div>
+        <div class="kpi-card red">
+          <span class="kpi-icon">⛽</span>
+          <div class="kpi-label">Sobreconsumo</div>
+          <div class="kpi-value">-8.4%</div>
+          <div class="kpi-sub">↓ 3 equipos con alerta</div>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <div class="qa-btn" onclick="showPage('fallas'); showModal()">
+          <span class="qa-icon">⚠️</span>
+          <div><div class="qa-text">Reportar Falla</div><div class="qa-sub">Registro inmediato</div></div>
+        </div>
+        <div class="qa-btn" onclick="showPage('partes'); showModal()">
+          <span class="qa-icon">📋</span>
+          <div><div class="qa-text">Parte Diario</div><div class="qa-sub">Registrar turno</div></div>
+        </div>
+        <div class="qa-btn" onclick="showPage('ordenes'); showModal()">
+          <span class="qa-icon">🔧</span>
+          <div><div class="qa-text">Nueva OT</div><div class="qa-sub">Orden de trabajo</div></div>
+        </div>
+        <div class="qa-btn" onclick="showPage('combustible'); showModal()">
+          <span class="qa-icon">⛽</span>
+          <div><div class="qa-text">Abastecimiento</div><div class="qa-sub">Registrar combustible</div></div>
+        </div>
+        <div class="qa-btn" onclick="showPage('inventario')">
+          <span class="qa-icon">📦</span>
+          <div><div class="qa-text">Ver Inventario</div><div class="qa-sub">Stock y alertas</div></div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title">Horas de Inactividad por Equipo <span class="chart-sub">Abril 2026</span></div>
+          <canvas id="chartInactividad" height="200"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Fallas por Tipo</div>
+          <canvas id="chartFallas" height="200"></canvas>
+          <div style="margin-top:12px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#64748b;margin-bottom:4px;">
+              <span>Mecánica</span><span style="font-weight:700;color:#1e293b;">38%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:38%;background:#3b82f6;"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#64748b;margin:6px 0 4px;">
+              <span>Eléctrica</span><span style="font-weight:700;color:#1e293b;">22%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:22%;background:#10b981;"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#64748b;margin:6px 0 4px;">
+              <span>Hidráulica</span><span style="font-weight:700;color:#1e293b;">18%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:18%;background:#f59e0b;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 320px;gap:16px;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">⚠️ Fallas Críticas Recientes</div>
+            <button class="btn btn-outline btn-sm" onclick="showPage('fallas')">Ver todas</button>
+          </div>
+          <table>
+            <thead><tr><th>Código</th><th>Equipo</th><th>Descripción</th><th>Prioridad</th><th>Estado</th><th>Técnico</th></tr></thead>
+            <tbody>
+              <tr><td><code>FAL-0089</code></td><td>Excavadora CAT 390</td><td>Falla sistema hidráulico - brazo derecho</td><td><span class="badge badge-red">CRÍTICA</span></td><td><span class="badge badge-orange">EN_PROCESO</span></td><td>Carlos R.</td></tr>
+              <tr><td><code>FAL-0088</code></td><td>Trituradora Primaria</td><td>Vibración excesiva en rodamientos</td><td><span class="badge badge-red">ALTA</span></td><td><span class="badge badge-blue">ABIERTA</span></td><td>Sin asignar</td></tr>
+              <tr><td><code>FAL-0087</code></td><td>Dámper D375A</td><td>Fuga aceite transmisión</td><td><span class="badge badge-orange">MEDIA</span></td><td><span class="badge badge-green">RESUELTA</span></td><td>Jorge M.</td></tr>
+              <tr><td><code>FAL-0086</code></td><td>Banda Transportadora #3</td><td>Ruptura correa 42" frente sur</td><td><span class="badge badge-red">ALTA</span></td><td><span class="badge badge-orange">EN_PROCESO</span></td><td>Luis P.</td></tr>
+              <tr><td><code>FAL-0085</code></td><td>Generador Standby 500KVA</td><td>No arranca - batería descargada</td><td><span class="badge badge-gray">BAJA</span></td><td><span class="badge badge-green">RESUELTA</span></td><td>Pedro A.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">🔔 Alertas del Sistema</div>
+          <div class="alerts-sidebar">
+            <div class="alert-item critical">
+              <div class="alert-title">🔴 Stock crítico: Filtros aceite</div>
+              <div class="alert-desc">Quedan 2 unidades (mín. 10)</div>
+              <div class="alert-time">Hace 15 min</div>
+            </div>
+            <div class="alert-item critical">
+              <div class="alert-title">🔴 Mantenimiento vencido</div>
+              <div class="alert-desc">Excavadora EX-003 - 250h excedidas</div>
+              <div class="alert-time">Hace 1 hora</div>
+            </div>
+            <div class="alert-item warning">
+              <div class="alert-title">🟡 Sobreconsumo combustible</div>
+              <div class="alert-desc">Dámper D375A: +18% sobre consumo esperado</div>
+              <div class="alert-time">Hoy 08:30</div>
+            </div>
+            <div class="alert-item warning">
+              <div class="alert-title">🟡 OT sin técnico asignado</div>
+              <div class="alert-desc">OT-0134 lleva 4h sin asignación</div>
+              <div class="alert-time">Hoy 07:15</div>
+            </div>
+            <div class="alert-item info">
+              <div class="alert-title">🔵 Mantenimiento preventivo</div>
+              <div class="alert-desc">Drill DX800 - vence en 3 días (500h)</div>
+              <div class="alert-time">Ayer</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== EQUIPOS ========== -->
+    <div class="page" id="page-equipos">
+      <div class="filters-row">
+        <input type="text" class="search-input" placeholder="Buscar equipo...">
+        <select class="btn btn-outline btn-sm" style="padding:8px 12px;">
+          <option>Todas las categorías</option>
+          <option>Maquinaria Pesada</option>
+          <option>Equipo Estacionario</option>
+          <option>Transporte</option>
+          <option>Vehículos Utilitarios</option>
+        </select>
+        <select class="btn btn-outline btn-sm" style="padding:8px 12px;">
+          <option>Todos los estados</option>
+          <option>Operativo</option>
+          <option>En Mantenimiento</option>
+          <option>Stand By</option>
+        </select>
+        <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="showModal()">+ Nuevo Equipo</button>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active">Tarjetas</div>
+        <div class="tab">Lista</div>
+        <div class="tab">Historial</div>
+      </div>
+
+      <div class="equipos-grid">
+        <div class="equipo-card">
+          <div class="equipo-img">🚜</div>
+          <div class="equipo-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <div class="equipo-name">Excavadora CAT 390F</div>
+                <div class="equipo-code">EX-001 · N/S: CAT390F-2019-001</div>
+              </div>
+              <span class="badge badge-green">OPERATIVO</span>
+            </div>
+            <div class="equipo-stats">
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">4,821</div>
+                <div class="equipo-stat-lbl">Horómetro</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">250h</div>
+                <div class="equipo-stat-lbl">Próx. Mant.</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">ALTA</div>
+                <div class="equipo-stat-lbl">Criticidad</div>
+              </div>
+            </div>
+          </div>
+          <div class="equipo-footer">
+            <span style="font-size:11px;color:#94a3b8;">Planta Principal</span>
+            <button class="btn btn-primary btn-sm">Ver detalle</button>
+          </div>
+        </div>
+
+        <div class="equipo-card">
+          <div class="equipo-img">🏗️</div>
+          <div class="equipo-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <div class="equipo-name">Dámper Komatsu D375A</div>
+                <div class="equipo-code">DM-001 · N/S: KOM375A-2020-003</div>
+              </div>
+              <span class="badge badge-orange">EN_MANT.</span>
+            </div>
+            <div class="equipo-stats">
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">7,234</div>
+                <div class="equipo-stat-lbl">Horómetro</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">VENCIDO</div>
+                <div class="equipo-stat-lbl">Próx. Mant.</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">CRÍTICA</div>
+                <div class="equipo-stat-lbl">Criticidad</div>
+              </div>
+            </div>
+          </div>
+          <div class="equipo-footer">
+            <span style="font-size:11px;color:#94a3b8;">Taller Mantenimiento</span>
+            <button class="btn btn-primary btn-sm">Ver detalle</button>
+          </div>
+        </div>
+
+        <div class="equipo-card">
+          <div class="equipo-img">🪨</div>
+          <div class="equipo-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <div class="equipo-name">Trituradora Primaria</div>
+                <div class="equipo-code">TP-001 · Sandvik QJ341</div>
+              </div>
+              <span class="badge badge-green">OPERATIVO</span>
+            </div>
+            <div class="equipo-stats">
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">2,910</div>
+                <div class="equipo-stat-lbl">Horómetro</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">89h</div>
+                <div class="equipo-stat-lbl">Próx. Mant.</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">CRÍTICA</div>
+                <div class="equipo-stat-lbl">Criticidad</div>
+              </div>
+            </div>
+          </div>
+          <div class="equipo-footer">
+            <span style="font-size:11px;color:#94a3b8;">Planta Principal</span>
+            <button class="btn btn-primary btn-sm">Ver detalle</button>
+          </div>
+        </div>
+
+        <div class="equipo-card">
+          <div class="equipo-img">🚚</div>
+          <div class="equipo-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <div class="equipo-name">Volqueta Hino FM8J</div>
+                <div class="equipo-code">VQ-003 · Placa: ABC-1234</div>
+              </div>
+              <span class="badge badge-green">OPERATIVO</span>
+            </div>
+            <div class="equipo-stats">
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">128,450</div>
+                <div class="equipo-stat-lbl">Kilometraje</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">2,350km</div>
+                <div class="equipo-stat-lbl">Próx. Mant.</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">ALTA</div>
+                <div class="equipo-stat-lbl">Criticidad</div>
+              </div>
+            </div>
+          </div>
+          <div class="equipo-footer">
+            <span style="font-size:11px;color:#94a3b8;">Transporte</span>
+            <button class="btn btn-primary btn-sm">Ver detalle</button>
+          </div>
+        </div>
+
+        <div class="equipo-card">
+          <div class="equipo-img">⚡</div>
+          <div class="equipo-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <div class="equipo-name">Generador Caterpillar 500KVA</div>
+                <div class="equipo-code">GN-001 · N/S: CATP-500-2018</div>
+              </div>
+              <span class="badge badge-gray">STAND BY</span>
+            </div>
+            <div class="equipo-stats">
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">1,205</div>
+                <div class="equipo-stat-lbl">Horómetro</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">45h</div>
+                <div class="equipo-stat-lbl">Próx. Mant.</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">ALTA</div>
+                <div class="equipo-stat-lbl">Criticidad</div>
+              </div>
+            </div>
+          </div>
+          <div class="equipo-footer">
+            <span style="font-size:11px;color:#94a3b8;">Planta Principal</span>
+            <button class="btn btn-primary btn-sm">Ver detalle</button>
+          </div>
+        </div>
+
+        <div class="equipo-card">
+          <div class="equipo-img">🔩</div>
+          <div class="equipo-body">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div>
+                <div class="equipo-name">Drill Sandvik DX800</div>
+                <div class="equipo-code">DR-001 · N/S: SDV-DX800-2021</div>
+              </div>
+              <span class="badge badge-green">OPERATIVO</span>
+            </div>
+            <div class="equipo-stats">
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">3,456</div>
+                <div class="equipo-stat-lbl">Horómetro</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">44h</div>
+                <div class="equipo-stat-lbl">Próx. Mant.</div>
+              </div>
+              <div class="equipo-stat">
+                <div class="equipo-stat-val">ALTA</div>
+                <div class="equipo-stat-lbl">Criticidad</div>
+              </div>
+            </div>
+          </div>
+          <div class="equipo-footer">
+            <span style="font-size:11px;color:#94a3b8;">Frente de trabajo</span>
+            <button class="btn btn-primary btn-sm">Ver detalle</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== FALLAS ========== -->
+    <div class="page" id="page-fallas">
+      <div class="stats-row">
+        <div class="stat-box"><div class="stat-val" style="color:var(--danger)">5</div><div class="stat-lbl">Fallas Abiertas</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--warning)">3</div><div class="stat-lbl">En Proceso</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--accent2)">18</div><div class="stat-lbl">Resueltas este mes</div></div>
+      </div>
+      <div class="filters-row">
+        <input type="text" class="search-input" placeholder="Buscar falla...">
+        <select class="btn btn-outline btn-sm" style="padding:8px 12px;"><option>Todas las prioridades</option><option>CRÍTICA</option><option>ALTA</option><option>MEDIA</option><option>BAJA</option></select>
+        <select class="btn btn-outline btn-sm" style="padding:8px 12px;"><option>Todos los estados</option><option>ABIERTA</option><option>EN_PROCESO</option><option>RESUELTA</option></select>
+        <button class="btn btn-danger btn-sm" style="margin-left:auto;" onclick="showModal()">⚠️ Reportar Falla</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Código</th><th>Equipo</th><th>Tipo</th><th>Descripción</th><th>Prioridad</th><th>Estado</th><th>Impacto</th><th>Detectado</th><th>Asignado a</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code style="font-size:11px;">FAL-0089</code></td>
+              <td><strong>Excavadora CAT 390</strong><br><span style="color:#94a3b8;font-size:11px;">EX-001</span></td>
+              <td><span class="badge badge-blue">HIDRÁULICA</span></td>
+              <td>Falla sistema hidráulico - brazo derecho</td>
+              <td><span class="badge badge-red">CRÍTICA</span></td>
+              <td><span class="badge badge-orange">EN_PROCESO</span></td>
+              <td><span class="badge badge-red">TOTAL</span></td>
+              <td style="font-size:12px;">07/04 09:15</td>
+              <td>Carlos R.</td>
+              <td><button class="btn btn-primary btn-sm">Ver OT</button></td>
+            </tr>
+            <tr>
+              <td><code style="font-size:11px;">FAL-0088</code></td>
+              <td><strong>Trituradora Primaria</strong><br><span style="color:#94a3b8;font-size:11px;">TP-001</span></td>
+              <td><span class="badge badge-orange">MECÁNICA</span></td>
+              <td>Vibración excesiva en rodamientos principales</td>
+              <td><span class="badge badge-red">ALTA</span></td>
+              <td><span class="badge badge-blue">ABIERTA</span></td>
+              <td><span class="badge badge-orange">PARCIAL</span></td>
+              <td style="font-size:12px;">07/04 07:30</td>
+              <td style="color:#ef4444;">Sin asignar</td>
+              <td><button class="btn btn-accent btn-sm" onclick="showModal()">Asignar</button></td>
+            </tr>
+            <tr>
+              <td><code style="font-size:11px;">FAL-0087</code></td>
+              <td><strong>Dámper D375A</strong><br><span style="color:#94a3b8;font-size:11px;">DM-001</span></td>
+              <td><span class="badge badge-orange">MECÁNICA</span></td>
+              <td>Fuga de aceite en transmisión</td>
+              <td><span class="badge badge-orange">MEDIA</span></td>
+              <td><span class="badge badge-green">RESUELTA</span></td>
+              <td><span class="badge badge-gray">NINGUNO</span></td>
+              <td style="font-size:12px;">06/04 14:20</td>
+              <td>Jorge M.</td>
+              <td><button class="btn btn-outline btn-sm">Ver detalle</button></td>
+            </tr>
+            <tr>
+              <td><code style="font-size:11px;">FAL-0086</code></td>
+              <td><strong>Banda Transp. #3</strong><br><span style="color:#94a3b8;font-size:11px;">BT-003</span></td>
+              <td><span class="badge badge-purple">ESTRUCTURAL</span></td>
+              <td>Ruptura correa 42" frente sur</td>
+              <td><span class="badge badge-red">ALTA</span></td>
+              <td><span class="badge badge-orange">EN_PROCESO</span></td>
+              <td><span class="badge badge-red">TOTAL</span></td>
+              <td style="font-size:12px;">06/04 11:00</td>
+              <td>Luis P.</td>
+              <td><button class="btn btn-primary btn-sm">Ver OT</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== ORDENES DE TRABAJO ========== -->
+    <div class="page" id="page-ordenes">
+      <div class="filters-row">
+        <input type="text" class="search-input" placeholder="Buscar OT...">
+        <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="showModal()">+ Nueva OT</button>
+      </div>
+      <div class="kanban">
+        <div class="kanban-col">
+          <div class="kanban-header">
+            <span class="kanban-title" style="color:#64748b;">PENDIENTE</span>
+            <span class="kanban-count">4</span>
+          </div>
+          <div class="ot-card" style="border-color:#94a3b8;">
+            <div class="ot-id">OT-0134 · CORRECTIVO</div>
+            <div class="ot-title">Cambio rodamiento trituradora</div>
+            <div class="ot-equipo">🪨 Trituradora Primaria TP-001</div>
+            <div class="ot-footer"><span class="badge badge-red">ALTA</span><span style="font-size:11px;color:#94a3b8;">Sin asignar</span></div>
+          </div>
+          <div class="ot-card" style="border-color:#94a3b8;">
+            <div class="ot-id">OT-0133 · PREVENTIVO</div>
+            <div class="ot-title">Cambio aceite motor 500h</div>
+            <div class="ot-equipo">🔩 Drill DX800 DR-001</div>
+            <div class="ot-footer"><span class="badge badge-blue">MEDIA</span><span style="font-size:11px;color:#94a3b8;">Carlos R.</span></div>
+          </div>
+          <div class="ot-card" style="border-color:#94a3b8;">
+            <div class="ot-id">OT-0131 · CORRECTIVO</div>
+            <div class="ot-title">Reparación sistema frenos</div>
+            <div class="ot-equipo">🚚 Volqueta VQ-003</div>
+            <div class="ot-footer"><span class="badge badge-orange">MEDIA</span><span style="font-size:11px;color:#94a3b8;">Pedro A.</span></div>
+          </div>
+        </div>
+        <div class="kanban-col" style="background:#fff7ed;">
+          <div class="kanban-header">
+            <span class="kanban-title" style="color:#c2410c;">EN PROCESO</span>
+            <span class="kanban-count">5</span>
+          </div>
+          <div class="ot-card" style="border-color:#ef4444;">
+            <div class="ot-id">OT-0135 · CORRECTIVO</div>
+            <div class="ot-title">Reparación sistema hidráulico</div>
+            <div class="ot-equipo">🚜 Excavadora EX-001</div>
+            <div class="ot-footer"><span class="badge badge-red">CRÍTICA</span><span style="font-size:11px;color:#94a3b8;">Carlos R.</span></div>
+          </div>
+          <div class="ot-card" style="border-color:#f59e0b;">
+            <div class="ot-id">OT-0132 · CORRECTIVO</div>
+            <div class="ot-title">Reemplazo correa banda #3</div>
+            <div class="ot-equipo">⚙️ Banda BT-003</div>
+            <div class="ot-footer"><span class="badge badge-red">ALTA</span><span style="font-size:11px;color:#94a3b8;">Luis P. / Jorge M.</span></div>
+          </div>
+        </div>
+        <div class="kanban-col" style="background:#f0fdf4;">
+          <div class="kanban-header">
+            <span class="kanban-title" style="color:#15803d;">COMPLETADA</span>
+            <span class="kanban-count">9</span>
+          </div>
+          <div class="ot-card" style="border-color:#10b981;">
+            <div class="ot-id">OT-0130 · PREVENTIVO</div>
+            <div class="ot-title">Mantenimiento 250h generador</div>
+            <div class="ot-equipo">⚡ Generador GN-001</div>
+            <div class="ot-footer"><span class="badge badge-green">COMPLETADA</span><span style="font-size:11px;color:#94a3b8;">3.5h reales</span></div>
+          </div>
+          <div class="ot-card" style="border-color:#10b981;">
+            <div class="ot-id">OT-0129 · PREVENTIVO</div>
+            <div class="ot-title">Engrase general - Cargadora</div>
+            <div class="ot-equipo">🚛 Cargadora CL-002</div>
+            <div class="ot-footer"><span class="badge badge-green">COMPLETADA</span><span style="font-size:11px;color:#94a3b8;">2h reales</span></div>
+          </div>
+        </div>
+        <div class="kanban-col">
+          <div class="kanban-header">
+            <span class="kanban-title" style="color:#64748b;">CANCELADA</span>
+            <span class="kanban-count">1</span>
+          </div>
+          <div class="ot-card" style="border-color:#94a3b8;opacity:0.6;">
+            <div class="ot-id">OT-0128 · MEJORA</div>
+            <div class="ot-title">Instalación sensor vibración</div>
+            <div class="ot-equipo">⚙️ Zaranda ZR-001</div>
+            <div class="ot-footer"><span class="badge badge-gray">CANCELADA</span><span style="font-size:11px;color:#94a3b8;">Sin repuestos</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== INVENTARIO ========== -->
+    <div class="page" id="page-inventario">
+      <div class="kpi-grid">
+        <div class="kpi-card blue"><span class="kpi-icon">📦</span><div class="kpi-label">Total Items</div><div class="kpi-value">247</div><div class="kpi-sub">En catálogo</div></div>
+        <div class="kpi-card red"><span class="kpi-icon">⚠️</span><div class="kpi-label">Bajo Stock</div><div class="kpi-value">12</div><div class="kpi-sub">Necesitan reposición</div></div>
+        <div class="kpi-card orange"><span class="kpi-icon">🔒</span><div class="kpi-label">Reservados</div><div class="kpi-value">28</div><div class="kpi-sub">Para OT activas</div></div>
+        <div class="kpi-card green"><span class="kpi-icon">💰</span><div class="kpi-label">Valor Inventario</div><div class="kpi-value">$84,200</div><div class="kpi-sub">Bodega Central</div></div>
+      </div>
+      <div class="filters-row">
+        <input type="text" class="search-input" placeholder="Buscar por nombre, N/P...">
+        <select class="btn btn-outline btn-sm" style="padding:8px 12px;"><option>Todas las categorías</option><option>Filtros</option><option>Aceites y Lubricantes</option><option>Correas y Bandas</option><option>Rodamientos</option><option>Eléctricos</option></select>
+        <select class="btn btn-outline btn-sm" style="padding:8px 12px;"><option>Todo el stock</option><option>⚠️ Bajo mínimo</option><option>✅ Normal</option><option>🔒 Crítico</option></select>
+        <button class="btn btn-success btn-sm" style="margin-left:auto;" onclick="showModal()">+ Ingreso de Repuesto</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>N/Parte</th><th>Descripción</th><th>Categoría</th><th>Stock</th><th>Mín</th><th>Máx</th><th>Costo Unit.</th><th>Valor Total</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code style="font-size:11px;">FLT-ACE-001</code></td>
+              <td><strong>Filtro de Aceite Caterpillar</strong><br><span style="color:#94a3b8;font-size:11px;">Ref: 1R-0762</span></td>
+              <td>Filtros</td>
+              <td><strong style="color:#ef4444;">2</strong></td>
+              <td>10</td>
+              <td>30</td>
+              <td>$18.50</td>
+              <td>$37.00</td>
+              <td><span class="badge badge-red">CRÍTICO</span></td>
+              <td><button class="btn btn-accent btn-sm" onclick="showModal()">Solicitar compra</button></td>
+            </tr>
+            <tr>
+              <td><code style="font-size:11px;">ACE-MOT-15W40</code></td>
+              <td><strong>Aceite Motor 15W-40</strong><br><span style="color:#94a3b8;font-size:11px;">Galones</span></td>
+              <td>Lubricantes</td>
+              <td><strong>45</strong></td>
+              <td>20</td>
+              <td>100</td>
+              <td>$12.80</td>
+              <td>$576.00</td>
+              <td><span class="badge badge-green">NORMAL</span></td>
+              <td><button class="btn btn-outline btn-sm">Egreso</button></td>
+            </tr>
+            <tr>
+              <td><code style="font-size:11px;">ROD-SKF-6205</code></td>
+              <td><strong>Rodamiento SKF 6205-2RS</strong><br><span style="color:#94a3b8;font-size:11px;">Unidad</span></td>
+              <td>Rodamientos</td>
+              <td><strong style="color:#f59e0b;">3</strong></td>
+              <td>5</td>
+              <td>20</td>
+              <td>$24.00</td>
+              <td>$72.00</td>
+              <td><span class="badge badge-orange">BAJO</span></td>
+              <td><button class="btn btn-accent btn-sm" onclick="showModal()">Solicitar compra</button></td>
+            </tr>
+            <tr>
+              <td><code style="font-size:11px;">COR-42-BTR</code></td>
+              <td><strong>Correa Banda Transportadora 42"</strong><br><span style="color:#94a3b8;font-size:11px;">Metro</span></td>
+              <td>Correas</td>
+              <td><strong>120</strong></td>
+              <td>50</td>
+              <td>200</td>
+              <td>$8.50</td>
+              <td>$1,020.00</td>
+              <td><span class="badge badge-green">NORMAL</span></td>
+              <td><button class="btn btn-outline btn-sm">Egreso</button></td>
+            </tr>
+            <tr>
+              <td><code style="font-size:11px;">FLT-COM-HYD</code></td>
+              <td><strong>Filtro Hidráulico Komatsu</strong><br><span style="color:#94a3b8;font-size:11px;">Ref: 207-60-71182</span></td>
+              <td>Filtros</td>
+              <td><strong style="color:#ef4444;">1</strong></td>
+              <td>8</td>
+              <td>20</td>
+              <td>$45.00</td>
+              <td>$45.00</td>
+              <td><span class="badge badge-red">CRÍTICO</span></td>
+              <td><button class="btn btn-accent btn-sm" onclick="showModal()">Solicitar compra</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== COMBUSTIBLE ========== -->
+    <div class="page" id="page-combustible">
+      <div class="combust-grid">
+        <div class="card">
+          <div class="chart-title">Consumo Combustible - Semana Actual</div>
+          <canvas id="chartCombustible" height="160"></canvas>
+        </div>
+        <div class="card">
+          <div class="chart-title">⚠️ Alertas de Sobreconsumo</div>
+          <div style="margin-top:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9;">
+              <div><strong style="font-size:13px;">Dámper D375A</strong><br><span style="color:#94a3b8;font-size:11px;">Esperado: 45 gal/h · Real: 53 gal/h</span></div>
+              <span class="badge badge-red">+18%</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9;">
+              <div><strong style="font-size:13px;">Excavadora EX-002</strong><br><span style="color:#94a3b8;font-size:11px;">Esperado: 28 gal/h · Real: 32 gal/h</span></div>
+              <span class="badge badge-orange">+14%</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;">
+              <div><strong style="font-size:13px;">Volqueta VQ-005</strong><br><span style="color:#94a3b8;font-size:11px;">Esperado: 8 gal/100km · Real: 9.1</span></div>
+              <span class="badge badge-orange">+13%</span>
+            </div>
+          </div>
+          <button class="btn btn-accent btn-sm" style="width:100%;margin-top:12px;" onclick="showModal()">+ Registrar Abastecimiento</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Registros de Combustible - Hoy</div>
+          <button class="btn btn-primary btn-sm" onclick="showModal()">+ Nuevo Registro</button>
+        </div>
+        <table>
+          <thead><tr><th>Equipo</th><th>Operador</th><th>Turno</th><th>Horómetro</th><th>Galones</th><th>Esperado</th><th>Variación</th><th>Costo</th><th>Hora</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>Excavadora EX-001</strong></td>
+              <td>Juan M.</td>
+              <td>DÍA</td>
+              <td>4,821.5h</td>
+              <td>220 gal</td>
+              <td>210 gal</td>
+              <td><span class="badge badge-orange">+10 gal</span></td>
+              <td>$308.00</td>
+              <td>06:30</td>
+            </tr>
+            <tr>
+              <td><strong>Dámper DM-001</strong></td>
+              <td>Marco S.</td>
+              <td>DÍA</td>
+              <td>7,234.0h</td>
+              <td>350 gal</td>
+              <td>296 gal</td>
+              <td><span class="badge badge-red">+54 gal</span></td>
+              <td>$490.00</td>
+              <td>06:45</td>
+            </tr>
+            <tr>
+              <td><strong>Drill DR-001</strong></td>
+              <td>Ana G.</td>
+              <td>DÍA</td>
+              <td>3,456.5h</td>
+              <td>180 gal</td>
+              <td>185 gal</td>
+              <td><span class="badge badge-green">-5 gal</span></td>
+              <td>$252.00</td>
+              <td>07:00</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== PARTES DIARIOS ========== -->
+    <div class="page" id="page-partes">
+      <div class="filters-row">
+        <input type="date" class="btn btn-outline btn-sm" style="padding:8px 12px;" value="2026-04-07">
+        <select class="btn btn-outline btn-sm" style="padding:8px 12px;"><option>Todos los turnos</option><option>Turno DÍA</option><option>Turno NOCHE</option></select>
+        <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="showModal()">+ Registrar Parte Diario</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Partes Diarios - 07 Abril 2026</div></div>
+        <table>
+          <thead><tr><th>Equipo</th><th>Operador</th><th>Turno</th><th>Horóm. Inicio</th><th>Horóm. Fin</th><th>Horas Op.</th><th>Combustible</th><th>Fallas Det.</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>Excavadora EX-001</strong></td>
+              <td>Juan Mora</td>
+              <td><span class="badge badge-blue">DÍA</span></td>
+              <td>4,815.0h</td>
+              <td>4,821.5h</td>
+              <td><strong>6.5h</strong></td>
+              <td>220 gal</td>
+              <td><span style="color:#ef4444;">1 falla</span></td>
+              <td><span class="badge badge-green">SINCRONIZADO</span></td>
+            </tr>
+            <tr>
+              <td><strong>Dámper DM-001</strong></td>
+              <td>Marco Solís</td>
+              <td><span class="badge badge-blue">DÍA</span></td>
+              <td>7,226.0h</td>
+              <td>7,234.0h</td>
+              <td><strong>8.0h</strong></td>
+              <td>350 gal</td>
+              <td><span style="color:#94a3b8;">Ninguna</span></td>
+              <td><span class="badge badge-green">SINCRONIZADO</span></td>
+            </tr>
+            <tr>
+              <td><strong>Drill DR-001</strong></td>
+              <td>Ana García</td>
+              <td><span class="badge badge-blue">DÍA</span></td>
+              <td>3,448.0h</td>
+              <td>3,456.5h</td>
+              <td><strong>8.5h</strong></td>
+              <td>180 gal</td>
+              <td><span style="color:#94a3b8;">Ninguna</span></td>
+              <td><span class="badge badge-orange">PENDIENTE SYNC</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== REPORTES ========== -->
+    <div class="page" id="page-reportes">
+      <div class="kpi-grid">
+        <div class="kpi-card green"><span class="kpi-icon">✅</span><div class="kpi-label">Disponibilidad Flota</div><div class="kpi-value">87.3%</div><div class="kpi-sub">Meta: 90%</div></div>
+        <div class="kpi-card blue"><span class="kpi-icon">⏱</span><div class="kpi-label">MTBF Promedio</div><div class="kpi-value">142h</div><div class="kpi-sub">↑ +12h vs mes anterior</div></div>
+        <div class="kpi-card orange"><span class="kpi-icon">🔧</span><div class="kpi-label">MTTR Promedio</div><div class="kpi-value">4.2h</div><div class="kpi-sub">↓ -0.8h mejora</div></div>
+        <div class="kpi-card red"><span class="kpi-icon">💰</span><div class="kpi-label">Costo Mant. Mes</div><div class="kpi-value">$28,450</div><div class="kpi-sub">Budget: $35,000</div></div>
+      </div>
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title">Disponibilidad por Equipo <span class="chart-sub">Últimos 30 días</span></div>
+          <canvas id="chartDisponibilidad" height="220"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Cumplimiento Preventivo</div>
+          <div style="text-align:center;padding:20px 0;">
+            <div style="font-size:48px;font-weight:800;color:var(--accent2);">78%</div>
+            <div style="font-size:13px;color:#64748b;margin-top:4px;">18 de 23 preventivos ejecutados</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>Ejecutados</span><span style="font-weight:700;color:#10b981">18</span></div>
+            <div class="progress-bar"><div class="progress-fill" style="width:78%;background:#10b981;"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin:8px 0 4px;"><span>Vencidos</span><span style="font-weight:700;color:#ef4444">3</span></div>
+            <div class="progress-bar"><div class="progress-fill" style="width:13%;background:#ef4444;"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin:8px 0 4px;"><span>Pendientes</span><span style="font-weight:700;color:#f59e0b">2</span></div>
+            <div class="progress-bar"><div class="progress-fill" style="width:9%;background:#f59e0b;"></div></div>
+          </div>
+          <button class="btn btn-primary btn-sm" style="width:100%;margin-top:16px;">Exportar Informe PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== PLANES ========== -->
+    <div class="page" id="page-planes">
+      <div class="filters-row">
+        <input type="text" class="search-input" placeholder="Buscar plan...">
+        <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="showModal()">+ Nuevo Plan</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Plan</th><th>Equipo</th><th>Tipo</th><th>Intervalo</th><th>Última Ejec.</th><th>Próx. Vencimiento</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>Mantenimiento 500h - Drill</strong></td>
+              <td>Drill DX800 DR-001</td>
+              <td><span class="badge badge-blue">HORAS</span></td>
+              <td>500h</td>
+              <td>07/02/2026</td>
+              <td style="color:#f59e0b;font-weight:700;">500h (44h restantes)</td>
+              <td><span class="badge badge-orange">PRÓXIMO</span></td>
+              <td><button class="btn btn-primary btn-sm" onclick="showModal()">Generar OT</button></td>
+            </tr>
+            <tr>
+              <td><strong>Cambio aceite motor 250h</strong></td>
+              <td>Excavadora EX-001</td>
+              <td><span class="badge badge-blue">HORAS</span></td>
+              <td>250h</td>
+              <td>15/03/2026</td>
+              <td style="color:#ef4444;font-weight:700;">VENCIDO (250h excedidas)</td>
+              <td><span class="badge badge-red">VENCIDO</span></td>
+              <td><button class="btn btn-danger btn-sm" onclick="showModal()">Generar OT URGENTE</button></td>
+            </tr>
+            <tr>
+              <td><strong>Inspección mensual general</strong></td>
+              <td>Trituradora TP-001</td>
+              <td><span class="badge badge-green">CALENDARIO</span></td>
+              <td>30 días</td>
+              <td>07/03/2026</td>
+              <td>07/04/2026</td>
+              <td><span class="badge badge-orange">HOY</span></td>
+              <td><button class="btn btn-accent btn-sm" onclick="showModal()">Generar OT</button></td>
+            </tr>
+            <tr>
+              <td><strong>Lubricación general - Cargadora</strong></td>
+              <td>Cargadora CL-002</td>
+              <td><span class="badge badge-blue">HORAS</span></td>
+              <td>250h</td>
+              <td>01/04/2026</td>
+              <td>En 206h</td>
+              <td><span class="badge badge-green">AL DÍA</span></td>
+              <td><button class="btn btn-outline btn-sm">Ver plan</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== COMPRAS ========== -->
+    <div class="page" id="page-compras">
+      <div class="stats-row">
+        <div class="stat-box"><div class="stat-val" style="color:var(--warning)">6</div><div class="stat-lbl">Solicitudes Pendientes</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--info)">2</div><div class="stat-lbl">Órdenes en Proceso</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--accent2)">$12,400</div><div class="stat-lbl">Total Órdenes Mes</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Solicitudes de Compra</div>
+          <button class="btn btn-primary btn-sm" onclick="showModal()">+ Nueva Solicitud</button>
+        </div>
+        <table>
+          <thead><tr><th>Código</th><th>Solicitado por</th><th>Prioridad</th><th>Items</th><th>Estado</th><th>Necesario para</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code>SC-0045</code></td>
+              <td>Carlos Rodríguez</td>
+              <td><span class="badge badge-red">URGENTE</span></td>
+              <td>Filtros aceite x12, Filtro hidráulico x5</td>
+              <td><span class="badge badge-blue">PENDIENTE</span></td>
+              <td style="color:#ef4444;font-weight:700;">Hoy</td>
+              <td><button class="btn btn-success btn-sm">Aprobar</button></td>
+            </tr>
+            <tr>
+              <td><code>SC-0044</code></td>
+              <td>Luis Pérez</td>
+              <td><span class="badge badge-red">ALTA</span></td>
+              <td>Correa banda 42" x 50m</td>
+              <td><span class="badge badge-orange">APROBADA</span></td>
+              <td>08/04/2026</td>
+              <td><button class="btn btn-primary btn-sm">Generar OC</button></td>
+            </tr>
+            <tr>
+              <td><code>SC-0043</code></td>
+              <td>Jorge Molina</td>
+              <td><span class="badge badge-blue">MEDIA</span></td>
+              <td>Rodamientos SKF x10, Aceite 15W40 x20gal</td>
+              <td><span class="badge badge-purple">EN_COMPRA</span></td>
+              <td>15/04/2026</td>
+              <td><button class="btn btn-outline btn-sm">Ver OC</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== PROVEEDORES ========== -->
+    <div class="page" id="page-proveedores">
+      <div class="filters-row">
+        <input type="text" class="search-input" placeholder="Buscar proveedor...">
+        <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="showModal()">+ Nuevo Proveedor</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Nombre</th><th>RUC</th><th>Categoría</th><th>Contacto</th><th>Teléfono</th><th>Calificación</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Distribuidora Automotriz SA</strong></td><td>1790123456001</td><td>Filtros y Lubricantes</td><td>Pablo Torres</td><td>0999-123456</td><td>⭐⭐⭐⭐⭐</td><td><span class="badge badge-green">ACTIVO</span></td></tr>
+            <tr><td><strong>Repuestos Industriales JM</strong></td><td>1792345678001</td><td>Rodamientos y Mecánica</td><td>María José</td><td>0998-654321</td><td>⭐⭐⭐⭐</td><td><span class="badge badge-green">ACTIVO</span></td></tr>
+            <tr><td><strong>CombustEquip Cía. Ltda.</strong></td><td>1793456789001</td><td>Combustibles</td><td>Diego Vega</td><td>0997-987654</td><td>⭐⭐⭐</td><td><span class="badge badge-green">ACTIVO</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== NEUMATICOS ========== -->
+    <div class="page" id="page-neumaticos">
+      <div class="stats-row">
+        <div class="stat-box"><div class="stat-val">28</div><div class="stat-lbl">Neumáticos Montados</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--accent2)">6</div><div class="stat-lbl">En Bodega</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--warning)">2</div><div class="stat-lbl">En Reencauche</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Control de Neumáticos - Volqueta VQ-003</div><button class="btn btn-primary btn-sm" onclick="showModal()">+ Nuevo registro</button></div>
+        <table>
+          <thead><tr><th>N° Serie</th><th>Marca/Modelo</th><th>Tamaño</th><th>Posición</th><th>Montado en</th><th>Horas/km</th><th>Reencauches</th><th>Estado</th></tr></thead>
+          <tbody>
+            <tr><td><code>TRK-001-A</code></td><td>Bridgestone R150</td><td>11R22.5</td><td>Delantera izq.</td><td>01/01/2026</td><td>8,450 km</td><td>0/2</td><td><span class="badge badge-green">MONTADO</span></td></tr>
+            <tr><td><code>TRK-001-B</code></td><td>Bridgestone R150</td><td>11R22.5</td><td>Delantera der.</td><td>01/01/2026</td><td>8,450 km</td><td>0/2</td><td><span class="badge badge-green">MONTADO</span></td></tr>
+            <tr><td><code>TRK-002-A</code></td><td>Michelin XZY3</td><td>11R22.5</td><td>Trasera izq. ext.</td><td>15/02/2026</td><td>3,200 km</td><td>1/2</td><td><span class="badge badge-green">MONTADO</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== DOCUMENTOS ========== -->
+    <div class="page" id="page-documentos">
+      <div class="filters-row">
+        <input type="text" class="search-input" placeholder="Buscar manuales, procedimientos...">
+        <select class="btn btn-outline btn-sm" style="padding:8px 12px;"><option>Todas las categorías</option><option>Manuales de Equipo</option><option>Procedimientos</option><option>Fichas Técnicas</option><option>Seguridad</option></select>
+        <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="showModal()">+ Subir Documento</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Título</th><th>Categoría</th><th>Equipo</th><th>Tipo</th><th>Tamaño</th><th>Subido por</th><th>Fecha</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Manual Operación CAT 390F</strong></td><td>Manual de Equipo</td><td>Excavadora EX-001</td><td>📄 PDF</td><td>18.4 MB</td><td>Admin</td><td>10/01/2026</td><td><button class="btn btn-primary btn-sm">Ver PDF</button></td></tr>
+            <tr><td><strong>Procedimiento Cambio Aceite Motor</strong></td><td>Procedimiento</td><td>Todos</td><td>📄 PDF</td><td>2.1 MB</td><td>Supervisión</td><td>15/02/2026</td><td><button class="btn btn-primary btn-sm">Ver PDF</button></td></tr>
+            <tr><td><strong>Ficha Técnica Drill DX800</strong></td><td>Ficha Técnica</td><td>Drill DR-001</td><td>📄 PDF</td><td>5.8 MB</td><td>Admin</td><td>20/03/2026</td><td><button class="btn btn-primary btn-sm">Ver PDF</button></td></tr>
+            <tr><td><strong>Plan de Seguridad Maquinaria Pesada</strong></td><td>Seguridad HSE</td><td>Todos</td><td>📄 PDF</td><td>1.3 MB</td><td>RRHH</td><td>01/01/2026</td><td><button class="btn btn-primary btn-sm">Ver PDF</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== USUARIOS ========== -->
+    <div class="page" id="page-usuarios">
+      <div class="filters-row">
+        <input type="text" class="search-input" placeholder="Buscar usuario...">
+        <button class="btn btn-primary btn-sm" style="margin-left:auto;" onclick="showModal()">+ Nuevo Usuario</button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Usuario</th><th>Nombre</th><th>Cargo</th><th>Rol</th><th>Email</th><th>Estado</th><th>Último acceso</th></tr></thead>
+          <tbody>
+            <tr><td><code>admin</code></td><td><strong>Wendy Llivichuzhca</strong></td><td>Jefe de Mantenimiento</td><td><span class="badge badge-purple">ADMIN</span></td><td>wendy@empresa.com</td><td><span class="badge badge-green">ACTIVO</span></td><td>Hoy 10:30</td></tr>
+            <tr><td><code>csuperv01</code></td><td>Carlos Rodríguez</td><td>Supervisor Mant.</td><td><span class="badge badge-blue">SUPERVISOR</span></td><td>carlos@empresa.com</td><td><span class="badge badge-green">ACTIVO</span></td><td>Hoy 08:15</td></tr>
+            <tr><td><code>jmora01</code></td><td>Juan Mora</td><td>Operador Excavadora</td><td><span class="badge badge-gray">OPERADOR</span></td><td>jmora@empresa.com</td><td><span class="badge badge-green">ACTIVO</span></td><td>Hoy 06:30</td></tr>
+            <tr><td><code>lperez01</code></td><td>Luis Pérez</td><td>Mecánico</td><td><span class="badge badge-orange">MECÁNICO</span></td><td>lperez@empresa.com</td><td><span class="badge badge-green">ACTIVO</span></td><td>Hoy 07:00</td></tr>
+            <tr><td><code>bodega01</code></td><td>Roberto Silva</td><td>Bodeguero</td><td><span class="badge badge-green">BODEGUERO</span></td><td>rsilva@empresa.com</td><td><span class="badge badge-green">ACTIVO</span></td><td>Hoy 07:45</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========== CONFIG ========== -->
+    <div class="page" id="page-config">
+      <div class="card">
+        <div class="card-title" style="margin-bottom:20px;">⚙️ Configuración del Sistema</div>
+        <div class="form-grid-3">
+          <div class="form-group"><label>Nombre de la empresa</label><input type="text" value="SIM - Sistema Integral de Mantenimiento"></div>
+          <div class="form-group"><label>Intervalo sincronización (seg)</label><input type="number" value="30"></div>
+          <div class="form-group"><label>Días aviso preventivo</label><input type="number" value="3"></div>
+          <div class="form-group"><label>Horas respuesta falla CRÍTICA</label><input type="number" value="2"></div>
+          <div class="form-group"><label>Horas respuesta falla ALTA</label><input type="number" value="8"></div>
+          <div class="form-group"><label>Stock mínimo global (%)</label><input type="number" value="5"></div>
+        </div>
+        <div class="divider"></div>
+        <button class="btn btn-primary">Guardar configuración</button>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<!-- MODAL GENÉRICO -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Reportar Nueva Falla</div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Equipo</label>
+          <select>
+            <option>Seleccionar equipo...</option>
+            <option>EX-001 - Excavadora CAT 390F</option>
+            <option>DM-001 - Dámper Komatsu D375A</option>
+            <option>TP-001 - Trituradora Primaria</option>
+            <option>DR-001 - Drill Sandvik DX800</option>
+            <option>VQ-003 - Volqueta Hino FM8J</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tipo de falla</label>
+          <select>
+            <option>MECÁNICA</option>
+            <option>ELÉCTRICA</option>
+            <option>HIDRÁULICA</option>
+            <option>NEUMÁTICA</option>
+            <option>ESTRUCTURAL</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Prioridad</label>
+          <select>
+            <option>BAJA</option>
+            <option>MEDIA</option>
+            <option selected>ALTA</option>
+            <option>CRÍTICA</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Impacto en producción</label>
+          <select>
+            <option>NINGUNO</option>
+            <option>PARCIAL</option>
+            <option>TOTAL</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Título / Resumen</label>
+          <input type="text" placeholder="Ej: Falla en sistema hidráulico - brazo derecho">
+        </div>
+        <div class="form-group full">
+          <label>Descripción detallada</label>
+          <textarea placeholder="Describe el problema con el mayor detalle posible..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Horómetro actual</label>
+          <input type="number" placeholder="Ej: 4821.5">
+        </div>
+        <div class="form-group">
+          <label>Ubicación</label>
+          <select>
+            <option>Planta Principal</option>
+            <option>Taller de Mantenimiento</option>
+            <option>Frente de trabajo</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Fotos / Evidencia</label>
+          <input type="file" accept="image/*" multiple style="padding:8px;">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-danger" onclick="closeModal();alert('✅ Falla reportada exitosamente\nSe ha generado el código FAL-0090')">⚠️ Reportar Falla</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Navigation
+const pages = {
+  'dashboard': { title: 'Dashboard General', action: '+ Nueva Falla' },
+  'equipos': { title: 'Gestión de Equipos', action: '+ Nuevo Equipo' },
+  'fallas': { title: 'Registro y Gestión de Fallas', action: '⚠️ Reportar Falla' },
+  'ordenes': { title: 'Órdenes de Trabajo', action: '+ Nueva OT' },
+  'planes': { title: 'Planes de Mantenimiento Preventivo', action: '+ Nuevo Plan' },
+  'inventario': { title: 'Inventario y Repuestos', action: '+ Ingreso Repuesto' },
+  'compras': { title: 'Gestión de Compras', action: '+ Nueva Solicitud' },
+  'proveedores': { title: 'Proveedores', action: '+ Nuevo Proveedor' },
+  'combustible': { title: 'Control de Combustible', action: '+ Registrar Abast.' },
+  'neumaticos': { title: 'Control de Neumáticos', action: '+ Nuevo Neumático' },
+  'partes': { title: 'Partes Diarios Operativos', action: '+ Parte Diario' },
+  'reportes': { title: 'Reportes y Analítica', action: '📥 Exportar Informe' },
+  'documentos': { title: 'Base de Conocimientos', action: '+ Subir Documento' },
+  'usuarios': { title: 'Gestión de Usuarios', action: '+ Nuevo Usuario' },
+  'config': { title: 'Configuración del Sistema', action: '💾 Guardar' },
+};
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const pg = document.getElementById('page-' + name);
+  if (pg) pg.classList.add('active');
+  // activate nav item
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick') && n.getAttribute('onclick').includes("'" + name + "'")) n.classList.add('active');
+  });
+  if (pages[name]) {
+    document.getElementById('page-title').textContent = pages[name].title;
+    document.getElementById('main-action-btn').textContent = pages[name].action;
+  }
+}
+
+function showModal() {
+  document.getElementById('modal-overlay').classList.add('active');
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('active');
+}
+
+// Charts
+window.addEventListener('load', () => {
+  // Inactividad
+  new Chart(document.getElementById('chartInactividad'), {
+    type: 'bar',
+    data: {
+      labels: ['Excav. EX-001', 'Dámper DM-001', 'Trit. TP-001', 'Banda BT-003', 'Drill DR-001', 'Volq. VQ-003'],
+      datasets: [{
+        label: 'Horas inactividad',
+        data: [12.5, 28.0, 6.0, 18.5, 2.0, 4.5],
+        backgroundColor: ['#3b82f6', '#ef4444', '#3b82f6', '#ef4444', '#10b981', '#f59e0b'],
+        borderRadius: 6,
+      }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'Horas' } } } }
+  });
+
+  // Fallas donut
+  new Chart(document.getElementById('chartFallas'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Mecánica', 'Eléctrica', 'Hidráulica', 'Neumática', 'Estructural'],
+      datasets: [{ data: [38, 22, 18, 12, 10], backgroundColor: ['#3b82f6','#10b981','#f59e0b','#8b5cf6','#ef4444'], borderWidth: 0 }]
+    },
+    options: { plugins: { legend: { display: false } }, cutout: '65%' }
+  });
+
+  // Combustible
+  new Chart(document.getElementById('chartCombustible'), {
+    type: 'line',
+    data: {
+      labels: ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
+      datasets: [
+        { label: 'Consumo real', data: [1240, 1380, 1190, 1420, 1350, 890, 720], borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', tension: 0.4, fill: true },
+        { label: 'Consumo esperado', data: [1100, 1100, 1100, 1100, 1100, 800, 700], borderColor: '#10b981', borderDash: [5,5], tension: 0.4 }
+      ]
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }, scales: { y: { beginAtZero: false, title: { display: true, text: 'Galones' } } } }
+  });
+
+  // Disponibilidad
+  new Chart(document.getElementById('chartDisponibilidad'), {
+    type: 'bar',
+    data: {
+      labels: ['EX-001', 'EX-002', 'DM-001', 'TP-001', 'DR-001', 'VQ-003', 'CL-002', 'GN-001'],
+      datasets: [{
+        label: 'Disponibilidad %',
+        data: [88, 91, 71, 94, 97, 85, 93, 99],
+        backgroundColor: (ctx) => ctx.raw >= 90 ? '#10b981' : ctx.raw >= 80 ? '#f59e0b' : '#ef4444',
+        borderRadius: 6,
+      }, {
+        label: 'Meta (90%)',
+        data: [90, 90, 90, 90, 90, 90, 90, 90],
+        type: 'line', borderColor: '#1e3a5f', borderDash: [4,4], pointRadius: 0, tension: 0
+      }]
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }, scales: { y: { min: 60, max: 100, title: { display: true, text: '%' } } } }
+  });
+});
+</script>
+</body>
+</html>
